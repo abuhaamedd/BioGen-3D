@@ -1,0 +1,1116 @@
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BioGen 3D - Génétique Moléculaire Bac 2 SVT</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&family=Inter:wght@300;400;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #030712;
+            color: #f3f4f6;
+            user-select: none;
+        }
+
+        .font-tech {
+            font-family: 'Chakra Petch', sans-serif;
+        }
+
+        /* Glassmorphism custom styling */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(56, 189, 248, 0.25);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.45);
+        }
+
+        .glass-panel-glow {
+            border: 1px solid rgba(34, 211, 238, 0.5);
+            box-shadow: 0 0 20px rgba(6, 182, 212, 0.25);
+        }
+
+        /* Custom Scrollbars */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.6);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #0ea5e9;
+            border-radius: 4px;
+        }
+
+        /* Pulse animation for 3D focus points */
+        @keyframes pulse-ring {
+            0% { transform: scale(0.9); opacity: 0.8; }
+            50% { transform: scale(1.15); opacity: 0.3; }
+            100% { transform: scale(0.9); opacity: 0.8; }
+        }
+        .pulse-effect {
+            animation: pulse-ring 2.5s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen relative select-none">
+
+    <!-- 3D Canvas Background -->
+    <div id="webgl-container" class="absolute inset-0 z-0"></div>
+
+    <!-- UI Overlay Layer -->
+    <div class="relative z-10 w-full h-full pointer-events-none flex flex-col justify-between p-4 md:p-6">
+
+        <!-- Top Header HUD -->
+        <header class="flex justify-between items-center w-full pointer-events-auto">
+            <div class="glass-panel rounded-2xl px-5 py-3 flex items-center gap-4">
+                <div class="w-10 h-10 rounded-xl bg-cyan-500/20 border border-cyan-400 flex items-center justify-center text-cyan-400 font-tech font-bold text-xl shadow-[0_0_15px_rgba(6,182,212,0.4)]">
+                    🧬
+                </div>
+                <div>
+                    <h1 class="font-tech text-lg md:text-xl font-bold tracking-wider text-cyan-300">
+                        BIOGEN 3D <span class="text-xs text-emerald-400 bg-emerald-950/60 border border-emerald-500/40 px-2 py-0.5 rounded-full ml-1">BAC 2 SVT MAROC</span>
+                    </h1>
+                    <p class="text-xs text-slate-400">Génétique Moléculaire & Génie Génétique</p>
+                </div>
+            </div>
+
+            <!-- Score and Status -->
+            <div class="flex items-center gap-3">
+                <div class="glass-panel rounded-2xl px-4 py-2 flex items-center gap-3">
+                    <span class="text-xs font-semibold text-slate-300">SCORE:</span>
+                    <span id="player-score" class="font-tech text-xl text-amber-400 font-bold">0</span>
+                    <span class="text-xs text-slate-400">PTS</span>
+                </div>
+                <button id="btn-audio" class="glass-panel hover:bg-slate-800 transition p-3 rounded-2xl text-cyan-400">
+                    🔊
+                </button>
+            </div>
+        </header>
+
+        <!-- Navigation Tabs: Modules -->
+        <nav class="flex justify-center gap-2 md:gap-4 pointer-events-auto my-auto self-center absolute top-20 left-1/2 -translate-x-1/2">
+            <button onclick="switchModule(0)" id="tab-0" class="glass-panel px-4 py-2 rounded-xl text-xs md:text-sm font-semibold text-cyan-300 border-cyan-400 transition hover:bg-cyan-500/20 glass-panel-glow">
+                1. Structure ADN
+            </button>
+            <button onclick="switchModule(1)" id="tab-1" class="glass-panel px-4 py-2 rounded-xl text-xs md:text-sm font-semibold text-slate-300 border-slate-700 transition hover:bg-cyan-500/10">
+                2. Synthèse Protéique
+            </button>
+            <button onclick="switchModule(2)" id="tab-2" class="glass-panel px-4 py-2 rounded-xl text-xs md:text-sm font-semibold text-slate-300 border-slate-700 transition hover:bg-cyan-500/10">
+                3. Génie Génétique
+            </button>
+        </nav>
+
+        <!-- Main Interactive Workspace Area -->
+        <div id="interactive-workspace" class="pointer-events-auto w-full max-w-4xl mx-auto flex flex-col md:flex-row gap-4 items-end">
+            <!-- Dynamic Lesson / Gameplay Box -->
+            <div id="info-card" class="glass-panel w-full p-5 rounded-2xl border border-cyan-500/30 flex-1 max-h-[50vh] md:max-h-[60vh] overflow-y-auto">
+                <!-- Content inserted via JS -->
+            </div>
+
+            <!-- Interactive Action Box / Mini-game Console -->
+            <div id="action-console" class="glass-panel w-full md:w-80 p-5 rounded-2xl border border-emerald-500/30 flex flex-col justify-between gap-3">
+                <!-- Mini-game injected dynamically -->
+            </div>
+        </div>
+
+        <!-- Footer / Instructions Bar -->
+        <footer class="glass-panel rounded-2xl px-4 py-2 text-center text-xs text-slate-400 pointer-events-auto flex justify-between items-center">
+            <span>🖱️ <strong class="text-slate-200">Contrôle 3D:</strong> Clic gauche + glisser pour pivoter | Molette pour zoomer | Clic droit pour déplacer</span>
+            <span class="text-cyan-400 font-semibold" id="module-subtext">Module 1 : L'ADN et la Réplication</span>
+        </footer>
+
+    </div>
+
+    <!-- Modal for Quizzes & Certificat -->
+    <div id="quiz-modal" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md hidden flex items-center justify-center p-4">
+        <div class="glass-panel border-cyan-400/50 w-full max-w-xl rounded-2xl p-6 md:p-8 flex flex-col gap-5 text-left">
+            <div class="flex justify-between items-center border-b border-cyan-500/20 pb-3">
+                <h3 id="quiz-title" class="font-tech text-xl text-cyan-300 font-bold">Évaluation Bac SVT</h3>
+                <span id="quiz-progress" class="text-xs bg-cyan-950 text-cyan-300 px-3 py-1 rounded-full border border-cyan-500/30">Q 1/3</span>
+            </div>
+            
+            <p id="quiz-question" class="text-base text-slate-100 font-medium leading-relaxed"></p>
+
+            <div id="quiz-options" class="flex flex-col gap-2.5">
+                <!-- Quiz options created via JS -->
+            </div>
+
+            <div id="quiz-explanation" class="hidden p-3 rounded-xl bg-slate-900/90 text-sm border border-slate-700"></div>
+
+            <div class="flex justify-end gap-3 mt-2">
+                <button id="btn-next-quiz" class="hidden bg-cyan-600 hover:bg-cyan-500 text-white font-semibold px-5 py-2.5 rounded-xl transition font-tech text-sm">
+                    QUESTION SUIVANTE ➔
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toast" class="fixed bottom-20 right-6 z-40 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none glass-panel px-4 py-3 rounded-xl border flex items-center gap-3">
+        <span id="toast-icon" class="text-xl">✨</span>
+        <span id="toast-msg" class="text-sm font-medium">Message</span>
+    </div>
+
+    <!-- Web Audio Engine -->
+    <script>
+        const SoundFX = {
+            ctx: null,
+            enabled: true,
+            init() {
+                try {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                } catch (e) {
+                    this.enabled = false;
+                }
+            },
+            play(type) {
+                if (!this.enabled) return;
+                if (!this.ctx) this.init();
+                if (this.ctx.state === 'suspended') this.ctx.resume();
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                if (type === 'click') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(440, now);
+                    osc.frequency.exponentialRampToValueAtTime(880, now + 0.08);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.08);
+                    osc.start(now);
+                    osc.stop(now + 0.08);
+                } else if (type === 'correct') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(523.25, now); // C5
+                    osc.frequency.setValueAtTime(659.25, now + 0.1); // E5
+                    osc.frequency.setValueAtTime(783.99, now + 0.2); // G5
+                    gain.gain.setValueAtTime(0.25, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.35);
+                    osc.start(now);
+                    osc.stop(now + 0.35);
+                } else if (type === 'wrong') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(220, now);
+                    osc.frequency.linearRampToValueAtTime(110, now + 0.25);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.25);
+                    osc.start(now);
+                    osc.stop(now + 0.25);
+                } else if (type === 'module') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(300, now);
+                    osc.frequency.exponentialRampToValueAtTime(600, now + 0.25);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.3);
+                    osc.start(now);
+                    osc.stop(now + 0.3);
+                }
+            }
+        };
+
+        document.getElementById('btn-audio').addEventListener('click', () => {
+            SoundFX.enabled = !SoundFX.enabled;
+            document.getElementById('btn-audio').innerText = SoundFX.enabled ? '🔊' : '🔇';
+        });
+    </script>
+
+    <!-- 3D Engine Code (Three.js) -->
+    <script>
+        const container = document.getElementById('webgl-container');
+        let scene, camera, renderer, controls;
+        let currentModuleIndex = 0;
+        let sceneObjects = {
+            dnaGroup: new THREE.Group(),
+            translationGroup: new THREE.Group(),
+            plasmidGroup: new THREE.Group()
+        };
+        let animClock = new THREE.Clock();
+
+        function initThree() {
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x030712, 0.035);
+
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 5, 22);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            container.appendChild(renderer.domElement);
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.maxDistance = 50;
+            controls.minDistance = 6;
+
+            // Lights
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+            scene.add(ambientLight);
+
+            const dirLight1 = new THREE.DirectionalLight(0x38bdf8, 1.2);
+            dirLight1.position.set(15, 25, 20);
+            scene.add(dirLight1);
+
+            const dirLight2 = new THREE.DirectionalLight(0x10b981, 0.9);
+            dirLight2.position.set(-15, -15, -15);
+            scene.add(dirLight2);
+
+            // Add background dust particles
+            createStarfield();
+
+            // Construct 3D visual models for modules
+            buildDNAModel();
+            buildTranslationModel();
+            buildPlasmidModel();
+
+            scene.add(sceneObjects.dnaGroup);
+            scene.add(sceneObjects.translationGroup);
+            scene.add(sceneObjects.plasmidGroup);
+
+            sceneObjects.translationGroup.visible = false;
+            sceneObjects.plasmidGroup.visible = false;
+
+            window.addEventListener('resize', onWindowResize);
+            animate();
+        }
+
+        function createStarfield() {
+            const particleCount = 600;
+            const geom = new THREE.BufferGeometry();
+            const positions = new Float32Array(particleCount * 3);
+
+            for (let i = 0; i < particleCount * 3; i += 3) {
+                positions[i] = (Math.random() - 0.5) * 80;
+                positions[i + 1] = (Math.random() - 0.5) * 80;
+                positions[i + 2] = (Math.random() - 0.5) * 80;
+            }
+            geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            const mat = new THREE.PointsMaterial({
+                color: 0x38bdf8,
+                size: 0.25,
+                transparent: true,
+                opacity: 0.4
+            });
+            const p = new THREE.Points(geom, mat);
+            scene.add(p);
+        }
+
+        /* 1. MODEL: ADN Double Helix */
+        function buildDNAModel() {
+            const g = sceneObjects.dnaGroup;
+            const r = 2.4;
+            const steps = 60;
+            const heightStep = 0.35;
+            const twist = 0.35;
+
+            // Base colors: Adenine (Red), Thymine (Blue), Guanine (Yellow/Gold), Cytosine (Green)
+            const colors = {
+                A: 0xef4444, // Red
+                T: 0x3b82f6, // Blue
+                C: 0x10b981, // Green
+                G: 0xf59e0b  // Yellow
+            };
+
+            const strandGeo = new THREE.SphereGeometry(0.22, 16, 16);
+            const strandMat1 = new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.3, metalness: 0.2 });
+            const strandMat2 = new THREE.MeshStandardMaterial({ color: 0xa855f7, roughness: 0.3, metalness: 0.2 });
+
+            const basePairs = [
+                ['A', 'T'], ['G', 'C'], ['T', 'A'], ['C', 'G'],
+                ['A', 'T'], ['C', 'G'], ['G', 'C'], ['T', 'A']
+            ];
+
+            for (let i = -steps / 2; i < steps / 2; i++) {
+                const angle = i * twist;
+                const y = i * heightStep;
+
+                const x1 = Math.cos(angle) * r;
+                const z1 = Math.sin(angle) * r;
+
+                const x2 = Math.cos(angle + Math.PI) * r;
+                const z2 = Math.sin(angle + Math.PI) * r;
+
+                // Backbone nodes (Phosphate + Désoxyribose)
+                const node1 = new THREE.Mesh(strandGeo, strandMat1);
+                node1.position.set(x1, y, z1);
+                g.add(node1);
+
+                const node2 = new THREE.Mesh(strandGeo, strandMat2);
+                node2.position.set(x2, y, z2);
+                g.add(node2);
+
+                // Base pair rungs
+                const pair = basePairs[Math.abs(i) % basePairs.length];
+                const col1 = colors[pair[0]];
+                const col2 = colors[pair[1]];
+
+                // Half-step 1
+                const bar1Geom = new THREE.CylinderGeometry(0.09, 0.09, r, 8);
+                bar1Geom.translate(0, r / 2, 0);
+                bar1Geom.rotateZ(-Math.PI / 2);
+                const mat1 = new THREE.MeshStandardMaterial({ color: col1, roughness: 0.4 });
+                const mesh1 = new THREE.Mesh(bar1Geom, mat1);
+                mesh1.position.set(0, y, 0);
+                mesh1.rotation.y = -angle;
+                g.add(mesh1);
+
+                // Half-step 2
+                const bar2Geom = new THREE.CylinderGeometry(0.09, 0.09, r, 8);
+                bar2Geom.translate(0, r / 2, 0);
+                bar2Geom.rotateZ(Math.PI / 2);
+                const mat2 = new THREE.MeshStandardMaterial({ color: col2, roughness: 0.4 });
+                const mesh2 = new THREE.Mesh(bar2Geom, mat2);
+                mesh2.position.set(0, y, 0);
+                mesh2.rotation.y = -angle;
+                g.add(mesh2);
+
+                // Hydrogen bonds (center dotted node)
+                const hBond = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+                hBond.position.set(0, y, 0);
+                g.add(hBond);
+            }
+        }
+
+        /* 2. MODEL: Traduction Ribosome & ARNm */
+        function buildTranslationModel() {
+            const g = sceneObjects.translationGroup;
+
+            // mRNA strand (curved tube)
+            const curve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(-10, -0.5, 0),
+                new THREE.Vector3(-4, -0.2, 0),
+                new THREE.Vector3(0, 0, 0),
+                new THREE.Vector3(5, 0.3, 0),
+                new THREE.Vector3(10, -0.2, 0)
+            ]);
+            const tubeGeom = new THREE.TubeGeometry(curve, 40, 0.2, 8, false);
+            const rnaMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.5 });
+            const rnaMesh = new THREE.Mesh(tubeGeom, rnaMat);
+            g.add(rnaMesh);
+
+            // Ribosome: Petite sous-unité (30S/40S)
+            const smallSubunit = new THREE.Mesh(
+                new THREE.SphereGeometry(2.3, 24, 16),
+                new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.6, transparent: true, opacity: 0.85 })
+            );
+            smallSubunit.scale.set(1.4, 0.65, 0.9);
+            smallSubunit.position.set(0, -1.3, 0);
+            g.add(smallSubunit);
+
+            // Ribosome: Grande sous-unité (50S/60S)
+            const largeSubunit = new THREE.Mesh(
+                new THREE.SphereGeometry(3.3, 24, 16),
+                new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.6, transparent: true, opacity: 0.9 })
+            );
+            largeSubunit.scale.set(1.5, 1.2, 1.1);
+            largeSubunit.position.set(0, 2.4, 0);
+            g.add(largeSubunit);
+
+            // tRNA molecules in Site P and Site A
+            function createTRNA(xPos, colorAmino) {
+                const trna = new THREE.Group();
+                // L-shape body
+                const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 2.2), new THREE.MeshStandardMaterial({ color: 0x10b981 }));
+                trna.add(stem);
+
+                // Amino Acid atop
+                const aa = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 16), new THREE.MeshStandardMaterial({ color: colorAmino, emissive: colorAmino, emissiveIntensity: 0.2 }));
+                aa.position.set(0, 1.4, 0);
+                trna.add(aa);
+
+                trna.position.set(xPos, 1.2, 0);
+                return trna;
+            }
+
+            const trna1 = createTRNA(-0.9, 0xfacc15); // Met in site P
+            const trna2 = createTRNA(0.9, 0xa855f7);  // Incoming in site A
+            g.add(trna1);
+            g.add(trna2);
+
+            // Growing Polypeptide chain
+            const chainGroup = new THREE.Group();
+            const beadColors = [0xfacc15, 0xef4444, 0x06b6d4, 0x10b981];
+            for (let i = 0; i < 5; i++) {
+                const bead = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.42, 16, 16),
+                    new THREE.MeshStandardMaterial({ color: beadColors[i % beadColors.length] })
+                );
+                bead.position.set(-0.9 - (i * 0.4), 2.8 + (i * 0.6), (i % 2) * 0.2);
+                chainGroup.add(bead);
+            }
+            g.add(chainGroup);
+        }
+
+        /* 3. MODEL: Plasmide & Génie Génétique */
+        function buildPlasmidModel() {
+            const g = sceneObjects.plasmidGroup;
+
+            // Plasmide vector ring (Torus)
+            const plasmidGeom = new THREE.TorusGeometry(3.8, 0.35, 18, 64, Math.PI * 1.6);
+            const plasmidMat = new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.3, metalness: 0.3 });
+            const plasmidMesh = new THREE.Mesh(plasmidGeom, plasmidMat);
+            plasmidMesh.rotation.x = Math.PI / 2.2;
+            g.add(plasmidMesh);
+
+            // Insert Gene of Interest (Foreign DNA - Insulin / Bt gene)
+            const insertGeom = new THREE.TorusGeometry(3.8, 0.42, 18, 30, Math.PI * 0.4);
+            const insertMat = new THREE.MeshStandardMaterial({
+                color: 0x10b981,
+                emissive: 0x059669,
+                emissiveIntensity: 0.4
+            });
+            const insertMesh = new THREE.Mesh(insertGeom, insertMat);
+            insertMesh.rotation.x = Math.PI / 2.2;
+            insertMesh.rotation.z = Math.PI * 1.6;
+            g.add(insertMesh);
+
+            // Restriction enzymes (scissors / indicator cones)
+            const cutIndicator1 = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.9, 8), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+            cutIndicator1.position.set(3.7, 0.8, -0.2);
+            cutIndicator1.rotation.z = Math.PI;
+            g.add(cutIndicator1);
+
+            const cutIndicator2 = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.9, 8), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+            cutIndicator2.position.set(1.5, 0.8, -3.5);
+            cutIndicator2.rotation.z = Math.PI;
+            g.add(cutIndicator2);
+
+            // Bacterial cell representation (translucent pill/capsule)
+            const capsuleGeom = new THREE.CylinderGeometry(6, 6, 12, 24, 1, true);
+            const capsuleMat = new THREE.MeshStandardMaterial({
+                color: 0x64748b,
+                wireframe: true,
+                transparent: true,
+                opacity: 0.12
+            });
+            const bacterium = new THREE.Mesh(capsuleGeom, capsuleMat);
+            bacterium.rotation.z = Math.PI / 2;
+            bacterium.scale.set(1.2, 1.2, 1.2);
+            g.add(bacterium);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const delta = animClock.getDelta();
+            const time = animClock.getElapsedTime();
+
+            // Rotate ADN
+            if (sceneObjects.dnaGroup.visible) {
+                sceneObjects.dnaGroup.rotation.y += 0.008;
+            }
+
+            // Translate / wiggle Ribosome
+            if (sceneObjects.translationGroup.visible) {
+                sceneObjects.translationGroup.position.y = Math.sin(time * 1.5) * 0.2;
+            }
+
+            // Spin Plasmid
+            if (sceneObjects.plasmidGroup.visible) {
+                sceneObjects.plasmidGroup.rotation.y += 0.005;
+                sceneObjects.plasmidGroup.rotation.x = Math.sin(time * 0.8) * 0.15;
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        function switch3DModule(index) {
+            sceneObjects.dnaGroup.visible = (index === 0);
+            sceneObjects.translationGroup.visible = (index === 1);
+            sceneObjects.plasmidGroup.visible = (index === 2);
+
+            if (index === 0) {
+                camera.position.set(0, 4, 22);
+            } else if (index === 1) {
+                camera.position.set(0, 3, 17);
+            } else if (index === 2) {
+                camera.position.set(0, 6, 19);
+            }
+            controls.target.set(0, 0, 0);
+        }
+    </script>
+
+    <!-- Educational & Gameplay Content (Bac 2 SVT Maroc) -->
+    <script>
+        let score = 0;
+
+        function updateScore(points) {
+            score += points;
+            document.getElementById('player-score').innerText = score;
+        }
+
+        function showToast(icon, message, isSuccess = true) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-icon').innerText = icon;
+            document.getElementById('toast-msg').innerText = message;
+            toast.className = `fixed bottom-20 right-6 z-40 transform transition-all duration-300 pointer-events-none glass-panel px-4 py-3 rounded-xl border flex items-center gap-3 ${
+                isSuccess ? 'border-emerald-500/60 text-emerald-300' : 'border-rose-500/60 text-rose-300'
+            }`;
+            toast.style.transform = 'translateY(0px)';
+            toast.style.opacity = '1';
+
+            setTimeout(() => {
+                toast.style.transform = 'translateY(24px)';
+                toast.style.opacity = '0';
+            }, 3000);
+        }
+
+        // Database of Course Modules
+        const modulesData = [
+            {
+                id: 0,
+                title: "1. Structure & Réplication de l'ADN",
+                subtitle: "Double hélice, nucléotides et réplication semi-conservative",
+                content: `
+                    <div class="space-y-3">
+                        <div class="flex items-center gap-2">
+                            <span class="px-2.5 py-0.5 rounded bg-cyan-900/60 text-cyan-300 font-tech text-xs border border-cyan-500/40">Programme SVT 2ème BAC</span>
+                            <span class="text-xs text-slate-400">Notion fondamentale</span>
+                        </div>
+                        <h2 class="text-xl font-bold font-tech text-cyan-200">L'Acide Désoxyribonucléique (ADN)</h2>
+                        <p class="text-sm text-slate-300 leading-relaxed">
+                            L’ADN est le support universel de l’information génétique. Selon le modèle de Watson et Crick (1953) :
+                        </p>
+                        <ul class="text-xs md:text-sm text-slate-300 space-y-1.5 list-disc list-inside">
+                            <li><strong class="text-cyan-400">Nucléotide :</strong> Un phosphate + un désoxyribose + une base azotée (A, T, C, G).</li>
+                            <li><strong class="text-cyan-400">Complémentarité :</strong> <span class="text-rose-400 font-bold">A = T</span> (2 liaisons hydrogène) et <span class="text-amber-400 font-bold">G ≡ C</span> (3 liaisons hydrogène).</li>
+                            <li><strong class="text-cyan-400">Antiparallélisme :</strong> Un brin orienté 5'→3' et le brin complémentaire orienté 3'→5'.</li>
+                            <li><strong class="text-cyan-400">Réplication Semi-conservative :</strong> L’<span class="text-emerald-400">ADN polymérase</span> synthétise deux molécules filles contenant chacune un brin parental conservé et un brin néoformé (Expérience de Meselson et Stahl).</li>
+                        </ul>
+                    </div>
+                `,
+                gameTitle: "Minijeu : Réplication Semi-conservative",
+                gameDesc: "Complétez le brin matrice en sélectionnant la bonne base azotée complémentaire !",
+                gameType: "replication",
+                quizQuestions: [
+                    {
+                        q: "Selon les règles de Chargaff et la structure de Watson-Crick, quelle proposition est TOUJOURS exacte dans une molécule d'ADN bicaténaire ?",
+                        options: [
+                            "A + C = T + G (ou (A+G)/(T+C) = 1)",
+                            "A + T = C + G",
+                            "(A + T)/(G + C) est toujours égal à 1 chez toutes les espèces",
+                            "La liaison entre G et C se fait par 2 liaisons hydrogène"
+                        ],
+                        correct: 0,
+                        exp: "Dans l'ADN bicaténaire, A s'apparie avec T et G avec C, donc A = T et G = C. Ainsi, le nombre de purines (A+G) est égal au nombre de pyrimidines (T+C), d'où (A+G)/(T+C) = 1."
+                    },
+                    {
+                        q: "L'expérience historique de Meselson et Stahl (1958) utilisant des isotopes d'azote (¹⁵N et ¹⁴N) a prouvé que la réplication de l'ADN est :",
+                        options: [
+                            "Conservative (la molécule mère reste intacte)",
+                            "Semi-conservative (chaque molécule fille hérite d'un brin ancien et d'un brin nouveau)",
+                            "Dispersive (les brins sont découpés en fragments mélangés)",
+                            "Aléatoire selon l'activité de l'ARN polymérase"
+                        ],
+                        correct: 1,
+                        exp: "À G1, l'obtention d'une bande intermédiaire [¹⁴N-¹⁵N] suivie à G2 de deux bandes (intermédiaire et légère) confirme le modèle semi-conservatif."
+                    },
+                    {
+                        q: "L'enzyme responsable de l'élongation du brin néoformé en ajoutant des nucléotides complémentaires dans le sens 5' vers 3' est :",
+                        options: [
+                            "L'ADN hélicase",
+                            "L'ADN ligase",
+                            "L'ADN polymérase",
+                            "La transcriptase inverse"
+                        ],
+                        correct: 2,
+                        exp: "L'ADN polymérase synthétise le nouveau brin en lisant le brin matrice dans le sens 3'→5' et en synthétisant dans le sens 5'→3'."
+                    }
+                ]
+            },
+            {
+                id: 1,
+                title: "2. Expression Génique & Synthèse Protéique",
+                subtitle: "Transcription (ARN polymérase) et Traduction cytoplasmique",
+                content: `
+                    <div class="space-y-3">
+                        <div class="flex items-center gap-2">
+                            <span class="px-2.5 py-0.5 rounded bg-rose-900/60 text-rose-300 font-tech text-xs border border-rose-500/40">Du Gène au Phénotype</span>
+                            <span class="text-xs text-slate-400">Noyau & Cytoplasme</span>
+                        </div>
+                        <h2 class="text-xl font-bold font-tech text-cyan-200">Transcription & Traduction</h2>
+                        <p class="text-sm text-slate-300 leading-relaxed">
+                            L'information contenue dans l'ADN dirige la séquence d'acides aminés des protéines :
+                        </p>
+                        <ul class="text-xs md:text-sm text-slate-300 space-y-1.5 list-disc list-inside">
+                            <li><strong class="text-rose-400">Transcription :</strong> Dans le noyau, l'ARN polymérase transcrit le brin transcrit d'ADN en ARNm (A→U, T→A, C→G, G→C).</li>
+                            <li><strong class="text-emerald-400">Code Génétique :</strong> Système de correspondance par codons (triplets de nucléotides). Il est <span class="text-cyan-300 font-semibold">universel</span> et <span class="text-cyan-300 font-semibold">dégénéré (redondant)</span>.</li>
+                            <li><strong class="text-amber-400">Codon initiateur :</strong> <span class="font-mono bg-slate-800 px-1 rounded text-amber-300">AUG</span> (code pour la Méthionine).</li>
+                            <li><strong class="text-rose-400">Codons Stop :</strong> <span class="font-mono bg-slate-800 px-1 rounded text-rose-300">UAA, UAG, UGA</span> (arrêt de la chaîne).</li>
+                            <li><strong class="text-cyan-400">Traduction :</strong> Les ribosomes et les ARNt associent les acides aminés au site P et A pour former les liaisons peptidiques.</li>
+                        </ul>
+                    </div>
+                `,
+                gameTitle: "Minijeu : Traduction Express du Codon",
+                gameDesc: "Identifiez le bon acide aminé ou l'anticodon correspondant au codon d'ARNm affiché !",
+                gameType: "translation",
+                quizQuestions: [
+                    {
+                        q: "Si la séquence du brin transcrit (matrice) de l'ADN est : 3'- TAC GGA CTT ATT -5', quelle sera la séquence de l'ARNm transcrit ?",
+                        options: [
+                            "5'- AUG CCU GAA UAA -3'",
+                            "5'- AUG CCU CTT TAA -3'",
+                            "5'- UAC GGA CUU AUU -3'",
+                            "5'- ATG CCT GAA TAA -3'"
+                        ],
+                        correct: 0,
+                        exp: "La complémentarité avec le brin matrice (3'→5') donne un ARNm (5'→3') où T s'associe à A, A à U, C à G et G à C : TAC → AUG, GGA → CCU, CTT → GAA, ATT → UAA."
+                    },
+                    {
+                        q: "Pourquoi dit-on que le code génétique est 'dégénéré' ou 'redondant' ?",
+                        options: [
+                            "Un seul codon peut coder pour plusieurs acides aminés différents",
+                            "Plusieurs codons différents peuvent spécifier le même acide aminé",
+                            "Il se dégrade facilement au cours des générations cellulaires",
+                            "Tous les êtres vivants n'utilisent pas le même code génétique"
+                        ],
+                        correct: 1,
+                        exp: "Puisqu'il existe 64 triplets pour seulement 20 acides aminés, plusieurs codons différents (synonymes) codent souvent pour le même acide aminé."
+                    },
+                    {
+                        q: "Une mutation ponctuelle remplace le codon UAU (Tyrosine) par UAA. Quel est le type et la conséquence de cette mutation ?",
+                        options: [
+                            "Mutation silencieuse : aucun impact sur la protéine",
+                            "Mutation faux-sens : un acide aminé différent est inséré",
+                            "Mutation non-sens : apparition d'un codon stop provoquant l'arrêt prématuré de la traduction",
+                            "Mutation cadre de lecture par délétion"
+                        ],
+                        correct: 2,
+                        exp: "UAA est un codon stop (non-sens). Son apparition prématurée écourte la chaîne polypeptidique, rendant la protéine généralement inactive."
+                    }
+                ]
+            },
+            {
+                id: 2,
+                title: "3. Le Génie Génétique & Transgénèse",
+                subtitle: "Outils moléculaires (Enzymes de restriction, ligases, vecteurs)",
+                content: `
+                    <div class="space-y-3">
+                        <div class="flex items-center gap-2">
+                            <span class="px-2.5 py-0.5 rounded bg-emerald-900/60 text-emerald-300 font-tech text-xs border border-emerald-500/40">Biotechnologie SVT</span>
+                            <span class="text-xs text-slate-400">Applications Médicales & Agronomiques</span>
+                        </div>
+                        <h2 class="text-xl font-bold font-tech text-cyan-200">Techniques de Recombinaison Génétique</h2>
+                        <p class="text-sm text-slate-300 leading-relaxed">
+                            Le génie génétique permet d'isoler, modifier et transférer un gène d'intérêt chez un organisme receveur :
+                        </p>
+                        <ul class="text-xs md:text-sm text-slate-300 space-y-1.5 list-disc list-inside">
+                            <li><strong class="text-rose-400">Enzymes de restriction :</strong> 'Ciseaux moléculaires' qui coupent l'ADN à des sites palindromiques précis (ex. EcoRI).</li>
+                            <li><strong class="text-amber-400">ADN Ligase :</strong> 'Colle moléculaire' soudant les extrémités cohésives du gène et du plasmide.</li>
+                            <li><strong class="text-cyan-400">Plasmide vecteur :</strong> Petite molécule d'ADN circulaire bactérienne autoréplicative utilisée pour insérer le gène étranger.</li>
+                            <li><strong class="text-emerald-400">Bactérie hôte recombinante :</strong> Reçoit l'ADN recombinant et produit la protéine d'intérêt (ex. Insuline humaine par E. coli).</li>
+                            <li><strong class="text-purple-400">Transgénèse :</strong> Intégration stable d'un transgène donnant un Organisme Génétiquement Modifié (OGM).</li>
+                        </ul>
+                    </div>
+                `,
+                gameTitle: "Minijeu : Laboratoire de Recombinaison",
+                gameDesc: "Construisez un plasmide recombinant en réalisant la coupure puis la ligature de l'insuline !",
+                gameType: "plasmid",
+                quizQuestions: [
+                    {
+                        q: "Quelle est la fonction exacte d'une enzyme de restriction (endonucléase) en génie génétique ?",
+                        options: [
+                            "Synthétiser un brin d'ADN complémentaire à partir d'ARNm",
+                            "Reconnaître une séquence nucléotidique spécifique et couper l'ADN bicaténaire",
+                            "Établir des liaisons phosphodiesters entre deux fragments d'ADN",
+                            "Détruire les plasmides étrangers dans les cellules eucaryotes"
+                        ],
+                        correct: 1,
+                        exp: "Les enzymes de restriction coupent l'ADN au niveau de sites de restriction spécifiques (souvent palindromiques), générant des extrémités cohésives ou franches."
+                    },
+                    {
+                        q: "Pour obtenir le gène de l'insuline humaine sans introns exploitable par une bactérie, quelle enzyme utilise-t-on à partir de l'ARNm mature ?",
+                        options: [
+                            "L'ARN polymérase II",
+                            "La transcriptase inverse (Reverse Transcriptase)",
+                            "L'ADN hélicase",
+                            "L'aminoacyl-ARNt synthétase"
+                        ],
+                        correct: 1,
+                        exp: "Les bactéries ne réalisent pas l'épissage. On utilise donc la transcriptase inverse pour produire un ADNc (ADN complémentaire) sans introns à partir de l'ARNm."
+                    },
+                    {
+                        q: "Quel rôle jouent les gènes de résistance aux antibiotiques (ex. Ampicilline) insérés dans un plasmide vecteur de clonage ?",
+                        options: [
+                            "Tuer les bactéries hôtes après la production",
+                            "Sélectionner et identifier uniquement les bactéries ayant intégré le plasmide recombinant",
+                            "Protéger le gène humain de l'action des nucléases",
+                            "Augmenter le taux de mutation du transgène"
+                        ],
+                        correct: 1,
+                        exp: "Le gène de résistance est un marqueur de sélection : seules les bactéries transformées ayant reçu le plasmide survivent sur un milieu de culture contenant l'antibiotique."
+                    }
+                ]
+            }
+        ];
+
+        /* Render Current Module View */
+        function switchModule(index) {
+            currentModuleIndex = index;
+            SoundFX.play('module');
+
+            // Switch 3D World
+            switch3DModule(index);
+
+            // Update Tab styles
+            for (let i = 0; i < 3; i++) {
+                const tab = document.getElementById(`tab-${i}`);
+                if (i === index) {
+                    tab.className = "glass-panel px-4 py-2 rounded-xl text-xs md:text-sm font-semibold text-cyan-300 border-cyan-400 transition hover:bg-cyan-500/20 glass-panel-glow";
+                } else {
+                    tab.className = "glass-panel px-4 py-2 rounded-xl text-xs md:text-sm font-semibold text-slate-300 border-slate-700 transition hover:bg-cyan-500/10";
+                }
+            }
+
+            // Update Lesson Panel
+            const m = modulesData[index];
+            document.getElementById('module-subtext').innerText = m.title;
+            document.getElementById('info-card').innerHTML = m.content + `
+                <div class="mt-4 pt-3 border-t border-slate-700 flex justify-between items-center">
+                    <span class="text-xs text-slate-400">Maîtrise du cours requise pour le Bac</span>
+                    <button onclick="launchQuiz(${index})" class="bg-cyan-600 hover:bg-cyan-500 text-white font-tech font-bold text-xs uppercase px-4 py-2 rounded-xl border border-cyan-400 shadow-[0_0_15px_rgba(6,182,212,0.4)] transition">
+                        Lancer le Quiz SVT ➔
+                    </button>
+                </div>
+            `;
+
+            // Load Game Console
+            renderMinigame(m);
+        }
+
+        /* Minigames logic */
+        let gameState = {
+            targetBase: 'A',
+            scoreInGame: 0,
+            codonTarget: null,
+            plasmidStep: 0
+        };
+
+        function renderMinigame(m) {
+            const consoleBox = document.getElementById('action-console');
+
+            if (m.gameType === 'replication') {
+                const bases = ['A', 'T', 'C', 'G'];
+                const randomBase = bases[Math.floor(Math.random() * bases.length)];
+                gameState.targetBase = randomBase;
+
+                consoleBox.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-xs text-amber-400 font-tech font-semibold">MINIJEU ADN</span>
+                            <span class="text-[10px] bg-cyan-950 text-cyan-300 px-2 py-0.5 rounded border border-cyan-600/40">Élongation</span>
+                        </div>
+                        <h4 class="font-tech text-sm font-bold text-slate-100">${m.gameTitle}</h4>
+                        <p class="text-xs text-slate-400 mt-1">${m.gameDesc}</p>
+                    </div>
+
+                    <div class="py-4 my-auto bg-slate-950/80 rounded-xl border border-slate-800 text-center flex flex-col items-center">
+                        <span class="text-xs text-slate-400">Brin matrice (Parental) :</span>
+                        <div class="text-3xl font-tech font-bold text-cyan-300 tracking-widest my-1" id="rep-target">${gameState.targetBase}</div>
+                        <span class="text-xs text-slate-500">Choisissez la base complémentaire :</span>
+                    </div>
+
+                    <div class="grid grid-cols-4 gap-2">
+                        <button onclick="handleReplicationClick('A')" class="py-2.5 bg-rose-600/80 hover:bg-rose-500 font-tech font-bold rounded-lg text-white text-sm transition">A</button>
+                        <button onclick="handleReplicationClick('T')" class="py-2.5 bg-blue-600/80 hover:bg-blue-500 font-tech font-bold rounded-lg text-white text-sm transition">T</button>
+                        <button onclick="handleReplicationClick('C')" class="py-2.5 bg-emerald-600/80 hover:bg-emerald-500 font-tech font-bold rounded-lg text-white text-sm transition">C</button>
+                        <button onclick="handleReplicationClick('G')" class="py-2.5 bg-amber-600/80 hover:bg-amber-500 font-tech font-bold rounded-lg text-white text-sm transition">G</button>
+                    </div>
+                `;
+            } else if (m.gameType === 'translation') {
+                const codons = [
+                    { codon: "AUG", aa: "Méthionine (Initiation)" },
+                    { codon: "UUU", aa: "Phénylalanine" },
+                    { codon: "GAG", aa: "Acide Glutamique" },
+                    { codon: "UAA", aa: "Codon Stop" }
+                ];
+                const choice = codons[Math.floor(Math.random() * codons.length)];
+                gameState.codonTarget = choice;
+
+                // Create shuffled answers
+                const allAAs = ["Méthionine (Initiation)", "Phénylalanine", "Acide Glutamique", "Codon Stop", "Glycine", "Valine"];
+                const distractors = allAAs.filter(a => a !== choice.aa).sort(() => 0.5 - Math.random()).slice(0, 2);
+                const options = [choice.aa, ...distractors].sort(() => 0.5 - Math.random());
+
+                consoleBox.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-xs text-rose-400 font-tech font-semibold">MINIJEU ARNm</span>
+                            <span class="text-[10px] bg-rose-950 text-rose-300 px-2 py-0.5 rounded border border-rose-600/40">Traduction</span>
+                        </div>
+                        <h4 class="font-tech text-sm font-bold text-slate-100">${m.gameTitle}</h4>
+                        <p class="text-xs text-slate-400 mt-1">${m.gameDesc}</p>
+                    </div>
+
+                    <div class="py-3 bg-slate-950/80 rounded-xl border border-slate-800 text-center flex flex-col items-center">
+                        <span class="text-xs text-slate-400">Codon sur l'ARNm :</span>
+                        <div class="text-2xl font-tech font-bold text-rose-400 tracking-wider my-1">${gameState.codonTarget.codon}</div>
+                        <span class="text-[11px] text-slate-500">Sélectionnez la signification exacte :</span>
+                    </div>
+
+                    <div class="flex flex-col gap-2">
+                        ${options.map(opt => `
+                            <button onclick="handleTranslationClick('${opt}')" class="text-left px-3 py-2 bg-slate-800 hover:bg-slate-700 font-medium rounded-lg text-slate-200 text-xs border border-slate-700 hover:border-cyan-400 transition">
+                                ➔ ${opt}
+                            </button>
+                        `).join('')}
+                    </div>
+                `;
+            } else if (m.gameType === 'plasmid') {
+                gameState.plasmidStep = 1;
+                renderPlasmidStep();
+            }
+        }
+
+        function renderPlasmidStep() {
+            const consoleBox = document.getElementById('action-console');
+            const step = gameState.plasmidStep;
+
+            let stepHtml = '';
+            if (step === 1) {
+                stepHtml = `
+                    <div class="p-3 bg-slate-950/80 rounded-xl border border-slate-800">
+                        <span class="text-xs text-cyan-400 font-semibold font-tech">Étape 1/3 : Restriction</span>
+                        <p class="text-xs text-slate-300 mt-1">Coupez le plasmide et le gène d'intérêt au niveau des sites EcoRI (GAATTC).</p>
+                    </div>
+                    <button onclick="handlePlasmidAction(1)" class="w-full py-3 bg-rose-600 hover:bg-rose-500 text-white font-tech font-bold text-xs rounded-xl shadow-lg transition">
+                        ✂️ Appliquer l'Enzyme de Restriction EcoRI
+                    </button>
+                `;
+            } else if (step === 2) {
+                stepHtml = `
+                    <div class="p-3 bg-slate-950/80 rounded-xl border border-slate-800">
+                        <span class="text-xs text-amber-400 font-semibold font-tech">Étape 2/3 : Ligature</span>
+                        <p class="text-xs text-slate-300 mt-1">Associez les extrémités cohésives du gène de l'insuline au plasmide ouvert.</p>
+                    </div>
+                    <button onclick="handlePlasmidAction(2)" class="w-full py-3 bg-amber-600 hover:bg-amber-500 text-white font-tech font-bold text-xs rounded-xl shadow-lg transition">
+                        🧬 Utiliser l'ADN Ligase
+                    </button>
+                `;
+            } else if (step === 3) {
+                stepHtml = `
+                    <div class="p-3 bg-slate-950/80 rounded-xl border border-slate-800">
+                        <span class="text-xs text-emerald-400 font-semibold font-tech">Étape 3/3 : Transformation Bactérienne</span>
+                        <p class="text-xs text-slate-300 mt-1">Introduisez le plasmide recombinant chez <em>Escherichia coli</em> et sélectionnez sur milieu avec antibiotique.</p>
+                    </div>
+                    <button onclick="handlePlasmidAction(3)" class="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-tech font-bold text-xs rounded-xl shadow-lg transition">
+                        🧫 Transformer la Bactérie Hôte
+                    </button>
+                `;
+            } else {
+                stepHtml = `
+                    <div class="p-3 bg-emerald-950/50 rounded-xl border border-emerald-500/50 text-center">
+                        <span class="text-emerald-400 font-bold font-tech text-sm">🎉 Clonage Réussi !</span>
+                        <p class="text-xs text-slate-300 mt-1">La colonie bactérienne sécrète activement l'insuline humaine fonctionnelle.</p>
+                    </div>
+                    <button onclick="gameState.plasmidStep=1; renderPlasmidStep();" class="w-full py-2 bg-slate-800 hover:bg-slate-700 text-cyan-300 font-tech font-semibold text-xs rounded-xl transition">
+                        Recommencer la Manipulation
+                    </button>
+                `;
+            }
+
+            consoleBox.innerHTML = `
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-xs text-emerald-400 font-tech font-semibold">LABORATOIRE</span>
+                        <span class="text-[10px] bg-emerald-950 text-emerald-300 px-2 py-0.5 rounded border border-emerald-600/40">ADN Recombinant</span>
+                    </div>
+                    <h4 class="font-tech text-sm font-bold text-slate-100">Génie Génétique Appliqué</h4>
+                </div>
+                ${stepHtml}
+            `;
+        }
+
+        /* Handlers for Minigames */
+        function handleReplicationClick(baseChosen) {
+            const compMap = { 'A': 'T', 'T': 'A', 'C': 'G', 'G': 'C' };
+            const correctBase = compMap[gameState.targetBase];
+
+            if (baseChosen === correctBase) {
+                SoundFX.play('correct');
+                updateScore(15);
+                showToast("✅ Base Correcte !", `Nucléotide ${baseChosen} lié à ${gameState.targetBase} (+15 pts)`, true);
+            } else {
+                SoundFX.play('wrong');
+                showToast("❌ Erreur de Complémentarité", `${baseChosen} ne s'apparie pas avec ${gameState.targetBase} (A=T, C≡G)`, false);
+            }
+
+            // Pick new base
+            const bases = ['A', 'T', 'C', 'G'];
+            gameState.targetBase = bases[Math.floor(Math.random() * bases.length)];
+            const elem = document.getElementById('rep-target');
+            if (elem) elem.innerText = gameState.targetBase;
+        }
+
+        function handleTranslationClick(selectedAA) {
+            if (selectedAA === gameState.codonTarget.aa) {
+                SoundFX.play('correct');
+                updateScore(20);
+                showToast("✨ Traduction Réussie !", `${gameState.codonTarget.codon} correspond bien à : ${selectedAA} (+20 pts)`, true);
+            } else {
+                SoundFX.play('wrong');
+                showToast("❌ Erreur de Traduction", `Revoir le tableau du code génétique !`, false);
+            }
+            renderMinigame(modulesData[1]);
+        }
+
+        function handlePlasmidAction(stepDone) {
+            if (stepDone === 1) {
+                SoundFX.play('correct');
+                updateScore(25);
+                showToast("✂️ Coupure Spécifique", "Extrémités cohésives générées par EcoRI (+25 pts)", true);
+                gameState.plasmidStep = 2;
+                renderPlasmidStep();
+            } else if (stepDone === 2) {
+                SoundFX.play('correct');
+                updateScore(30);
+                showToast("🔗 Ligature Établie", "Liaisons phosphodiesters restaurées par l'ADN ligase (+30 pts)", true);
+                gameState.plasmidStep = 3;
+                renderPlasmidStep();
+            } else if (stepDone === 3) {
+                SoundFX.play('correct');
+                updateScore(50);
+                showToast("🧫 Transgénèse Accomplie", "Colonie d'E. coli recombinante sélectionnée avec succès (+50 pts) !", true);
+                gameState.plasmidStep = 4;
+                renderPlasmidStep();
+            }
+        }
+
+        /* Quiz Management System */
+        let currentQuizList = [];
+        let currentQuizIndex = 0;
+        let quizAnswered = false;
+
+        function launchQuiz(moduleIdx) {
+            SoundFX.play('click');
+            const mod = modulesData[moduleIdx];
+            currentQuizList = mod.quizQuestions;
+            currentQuizIndex = 0;
+            quizAnswered = false;
+
+            document.getElementById('quiz-title').innerText = `Évaluation SVT : ${mod.title}`;
+            document.getElementById('quiz-modal').classList.remove('hidden');
+            renderQuizQuestion();
+        }
+
+        function renderQuizQuestion() {
+            quizAnswered = false;
+            const qData = currentQuizList[currentQuizIndex];
+            document.getElementById('quiz-progress').innerText = `Question ${currentQuizIndex + 1} / ${currentQuizList.length}`;
+            document.getElementById('quiz-question').innerText = qData.q;
+            document.getElementById('quiz-explanation').classList.add('hidden');
+            document.getElementById('btn-next-quiz').classList.add('hidden');
+
+            const optionsContainer = document.getElementById('quiz-options');
+            optionsContainer.innerHTML = '';
+
+            qData.options.forEach((opt, idx) => {
+                const btn = document.createElement('button');
+                btn.className = "text-left p-3.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 text-slate-200 text-xs md:text-sm font-medium transition flex items-center gap-3";
+                btn.innerHTML = `<span class="w-6 h-6 rounded-full bg-slate-900 border border-slate-600 flex items-center justify-center text-xs font-mono font-bold text-cyan-400">${String.fromCharCode(65 + idx)}</span><span>${opt}</span>`;
+                btn.onclick = () => handleQuizSelect(idx, btn);
+                optionsContainer.appendChild(btn);
+            });
+        }
+
+        function handleQuizSelect(selectedIdx, btnElement) {
+            if (quizAnswered) return;
+            quizAnswered = true;
+
+            const qData = currentQuizList[currentQuizIndex];
+            const allButtons = document.getElementById('quiz-options').children;
+
+            if (selectedIdx === qData.correct) {
+                SoundFX.play('correct');
+                updateScore(40);
+                btnElement.classList.remove('bg-slate-800/80', 'border-slate-700');
+                btnElement.classList.add('bg-emerald-950/80', 'border-emerald-500', 'text-emerald-200');
+                showToast("🎯 Excellente Réponse !", "+40 points au score !", true);
+            } else {
+                SoundFX.play('wrong');
+                btnElement.classList.remove('bg-slate-800/80', 'border-slate-700');
+                btnElement.classList.add('bg-rose-950/80', 'border-rose-500', 'text-rose-200');
+                // Highlight correct one
+                allButtons[qData.correct].classList.remove('bg-slate-800/80', 'border-slate-700');
+                allButtons[qData.correct].classList.add('bg-emerald-950/80', 'border-emerald-500', 'text-emerald-200');
+                showToast("❌ Réponse Inexacte", "Consultez l'explication scientifique ci-dessous", false);
+            }
+
+            // Show Bac SVT explanation
+            const expl = document.getElementById('quiz-explanation');
+            expl.classList.remove('hidden');
+            expl.innerHTML = `<strong class="text-cyan-400">Rappel de cours SVT :</strong> ${qData.exp}`;
+
+            // Show next button or finish
+            const nextBtn = document.getElementById('btn-next-quiz');
+            nextBtn.classList.remove('hidden');
+            if (currentQuizIndex === currentQuizList.length - 1) {
+                nextBtn.innerText = "TERMINER LE QUIZ & VOIR BILAN";
+                nextBtn.onclick = finishQuizModule;
+            } else {
+                nextBtn.innerText = "QUESTION SUIVANTE ➔";
+                nextBtn.onclick = () => {
+                    currentQuizIndex++;
+                    renderQuizQuestion();
+                };
+            }
+        }
+
+        function finishQuizModule() {
+            SoundFX.play('correct');
+            const modal = document.getElementById('quiz-modal');
+            
+            let mention = "Mention Passable";
+            if (score >= 250) mention = "Mention Très Bien 🌟";
+            else if (score >= 180) mention = "Mention Bien 👍";
+            else if (score >= 100) mention = "Mention Assez Bien 📘";
+
+            document.getElementById('quiz-title').innerText = "Bilan du Module";
+            document.getElementById('quiz-progress').innerText = "Terminé";
+            document.getElementById('quiz-question').innerHTML = `
+                <div class="text-center py-4">
+                    <div class="text-4xl mb-2">🎓</div>
+                    <h3 class="text-xl font-bold font-tech text-emerald-400">Entraînement Bac SVT Validé !</h3>
+                    <p class="text-sm text-slate-300 mt-2">Votre score cumulé actuel est de : <strong class="text-amber-400 text-lg">${score} points</strong>.</p>
+                    <p class="text-xs text-cyan-300 mt-1 font-semibold uppercase tracking-wider">${mention}</p>
+                </div>
+            `;
+            document.getElementById('quiz-options').innerHTML = '';
+            document.getElementById('quiz-explanation').classList.add('hidden');
+
+            const nextBtn = document.getElementById('btn-next-quiz');
+            nextBtn.innerText = "REVENIR À L'EXPLORATION 3D";
+            nextBtn.onclick = () => {
+                modal.classList.add('hidden');
+            };
+        }
+
+        // Initialize application on window load
+        window.addEventListener('load', () => {
+            initThree();
+            switchModule(0);
+        });
+    </script>
+</body>
+</html>
